@@ -30,6 +30,7 @@ Closure *luaF_newCclosure (lua_State *L, int nelems, Table *e) {
     c->c.env = e;
     c->c.stats = (G(L)->enablestats ? luaF_newclosurestats(L) : NULL);
     c->c.nupvalues = cast_byte(nelems);
+    c->c.secretargs = LUA_SECRETARGS_DEFAULT;
     c->c.nopencalls = 0;
     return c;
 }
@@ -43,6 +44,7 @@ Closure *luaF_newLclosure (lua_State *L, Proto *p, Table *e) {
     c->l.p = p;
     c->l.stats = (G(L)->enablestats ? luaF_newclosurestats(L) : NULL);
     c->l.nupvalues = cast_byte(nelems);
+    c->l.secretargs = LUA_SECRETARGS_DEFAULT;
     c->l.nopencalls = 0;
     while (nelems--) {
         c->l.upvals[nelems] = NULL;

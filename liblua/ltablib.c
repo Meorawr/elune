@@ -293,6 +293,9 @@ static int table_removevalue (lua_State *L) {
 
 static void addfield (lua_State *L, luaL_Buffer *b, int i) {
     lua_rawgeti(L, 1, i);
+    if (lua_issecret(L, -1) && !lua_cansecret(L)) { /* message as in game */
+        luaL_error(L, "invalid value (secret) at index %d in table for 'concat'", i);
+    }
     if (!lua_isstring(L, -1)) {
         luaL_error(L, "invalid value (%s) at index %d in table for 'concat'", luaL_typename(L, -1), i);
     }

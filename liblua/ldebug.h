@@ -13,6 +13,10 @@
 #define resethookcount(L) (L->hookcount = L->basehookcount)
 
 LUAI_FUNC LUA_NORETURN void luaG_typeerror (lua_State *L, const TValue *o, const char *opname);
+LUAI_FUNC LUA_NORETURN void luaG_secreterror (lua_State *L, const TValue *o, const char *opname);
+LUAI_FUNC LUA_NORETURN void luaG_forbiddenerror (lua_State *L);
+LUAI_FUNC LUA_NORETURN void luaG_secretconverror (lua_State *L, const TValue *o, const char *conversion);
+LUAI_FUNC LUA_NORETURN void luaG_secretkeyerror (lua_State *L, int assign);
 LUAI_FUNC LUA_NORETURN void luaG_concaterror (lua_State *L, StkId p1, StkId p2);
 LUAI_FUNC LUA_NORETURN void luaG_aritherror (lua_State *L, const TValue *p1, const TValue *p2);
 LUAI_FUNC LUA_NORETURN void luaG_ordererror (lua_State *L, const TValue *p1, const TValue *p2);

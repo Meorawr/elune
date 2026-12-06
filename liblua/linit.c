@@ -22,6 +22,7 @@ static const luaL_Reg lualibs[] = {
     { LUA_STRLIBNAME, luaopen_string },
     { LUA_TABLIBNAME, luaopen_table },
     { LUA_COMPATLIBNAME, luaopen_compat },
+    { "secrets", luaopen_secrets }, /* last: sets policies on the functions above */
     /* clang-format off */
     { NULL, NULL },
     /* clang-format on */
@@ -37,6 +38,7 @@ static const luaL_Reg reflibs[] = {
     { LUA_STRLIBNAME, luaopen_elune_string },
     { LUA_TABLIBNAME, luaopen_elune_table },
     { LUA_COMPATLIBNAME, luaopen_compat },
+    { "secrets", luaopen_elune_secrets }, /* last: sets policies on the functions above */
     /* clang-format off */
     { NULL, NULL },
     /* clang-format on */

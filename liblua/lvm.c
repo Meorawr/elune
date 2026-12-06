@@ -45,8 +45,10 @@ int luaV_tostring (lua_State *L, StkId obj) {
     } else {
         char s[LUAI_MAXNUMBER2STR];
         lua_Number n = nvalue(obj);
+        lu_byte secret = obj->secret;
         lua_number2str(s, n);
         setsvalue2s(L, obj, luaS_new(L, s));
+        obj->secret = secret;
         return 1;
     }
 }
@@ -95,14 +97,29 @@ static void callTM (lua_State *L, const TValue *f, const TValue *p1, const TValu
 
 void luaV_gettable (lua_State *L, const TValue *t, TValue *key, StkId val) {
     int loop;
+    int secret = luaR_issecret(t) || luaR_issecret(key);
+    if (secret && luaR_istainted(L)) {
+        if (luaR_issecret(t)) {
+            luaG_secreterror(L, t, "index");
+        }
+        luaG_secretkeyerror(L, 0);
+    }
     for (loop = 0; loop < MAXTAGLOOP; loop++) {
         const TValue *tm;
         if (ttistable(t)) { /* `t' is a table? */
             Table *h = hvalue(t);
-            const TValue *res = luaH_get(h, key); /* do a primitive get */
+            const TValue *res;
+            if (h->secrecy & LUA_TABLESECRET_FORBIDDEN && luaR_istainted(L)) {
+                luaG_forbiddenerror(L);
+            }
+            secret = secret || (h->secrecy & LUA_TABLESECRET_VALUES);
+            res = luaH_get(h, key); /* do a primitive get */
             if (!ttisnil(res) || /* result is no nil? */
                 (tm = fasttm(L, h->metatable, TM_INDEX)) == NULL) { /* or no TM? */
                 setobjt2s(L, t, key, val, res);
+                if (secret) {
+                    val->secret = 1;
+                }
                 return;
             }
             /* else will try the tag method */
@@ -121,10 +138,23 @@ void luaV_gettable (lua_State *L, const TValue *t, TValue *key, StkId val) {
 void luaV_settable (lua_State *L, const TValue *t, TValue *key, StkId val) {
     int loop;
     TValue temp;
+    if (luaR_istainted(L)) {
+        if (luaR_issecret(t)) {
+            luaG_secreterror(L, t, "perform indexed assignment on");
+        } else if (luaR_issecret(key)) {
+            luaG_secretkeyerror(L, 1);
+        }
+    }
     for (loop = 0; loop < MAXTAGLOOP; loop++) {
         const TValue *tm;
         if (ttistable(t)) { /* `t' is a table? */
             Table *h = hvalue(t);
+            if (h->secrecy & LUA_TABLESECRET_FORBIDDEN && luaR_istainted(L)) {
+                luaG_forbiddenerror(L);
+            }
+            if (luaR_issecret(key)) { /* secure code stored a secret key */
+                h->secrecy |= (LUA_TABLESECRET_VALUES | LUA_TABLESECRET_FORBIDDEN);
+            }
             if (h->frozen) {
                 tm = fasttm(L, h->metatable, TM_NEWINDEX);
                 if (tm == NULL) {
@@ -298,11 +328,15 @@ void luaV_concat (lua_State *L, int total, int last) {
         StkId top = L->base + last + 1;
         int n = 2; /* number of elements handled in this pass (at least 2) */
         if (!(ttisstring(top - 2) || ttisnumber(top - 2)) || !tostring(L, top - 1)) {
+            if (luaR_isblocked(L, top - 2) || luaR_isblocked(L, top - 1)) {
+                luaG_secreterror(L, luaR_issecret(top - 2) ? top - 2 : top - 1, "concatenate");
+            }
             if (!call_binTM(L, top - 2, top - 1, top - 2, TM_CONCAT)) {
                 luaG_concaterror(L, top - 2, top - 1);
             }
         } else if (tsvalue(top - 1)->len == 0) { /* second op is empty? */
             (void) tostring(L, top - 2); /* result is first op (as string) */
+            (top - 2)->secret |= (top - 1)->secret;
         } else {
             /* at least two string values; get as many as possible */
             size_t tl = tsvalue(top - 1)->len;
@@ -316,14 +350,17 @@ void luaV_concat (lua_State *L, int total, int last) {
                 }
                 tl += l;
             }
+            lu_byte secret = 0;
             buffer = luaZ_openspace(L, &G(L)->buff, tl);
             tl = 0;
             for (i = n; i > 0; i--) { /* concat all strings */
                 size_t l = tsvalue(top - i)->len;
                 memcpy(buffer + tl, svalue(top - i), l);
                 tl += l;
+                secret |= (top - i)->secret;
             }
             setsvalue2s(L, top - n, luaS_newlstr(L, buffer, tl));
+            (top - n)->secret = secret;
         }
         total -= n - 1; /* got `n' strings to create 1 new */
         last -= n - 1;
@@ -349,6 +386,10 @@ static void Arith (lua_State *L, StkId ra, const TValue *rb, const TValue *rc, T
     TValue tempc;
     const TValue *b;
     const TValue *c;
+    int secret = luaR_issecret(rb) || luaR_issecret(rc);
+    if (secret && luaR_istainted(L)) {
+        luaG_secreterror(L, luaR_issecret(rb) ? rb : rc, "perform arithmetic on");
+    }
     if ((b = luaV_tonumber(L, rb, &tempb)) != NULL && (c = luaV_tonumber(L, rc, &tempc)) != NULL) {
         lua_Number nb = nvalue(b);
         lua_Number nc = nvalue(c);
@@ -382,6 +423,9 @@ static void Arith (lua_State *L, StkId ra, const TValue *rb, const TValue *rc, T
         }
     } else if (!call_binTM(L, rb, rc, ra, op)) {
         luaG_aritherror(L, rb, rc);
+    }
+    if (secret) {
+        ra->secret = 1;
     }
 }
 
@@ -422,7 +466,7 @@ static void Arith (lua_State *L, StkId ra, const TValue *rb, const TValue *rc, T
     {                                                                                                                  \
         TValue *rb = RKB(i);                                                                                           \
         TValue *rc = RKC(i);                                                                                           \
-        if (ttisnumber(rb) && ttisnumber(rc)) {                                                                        \
+        if (ttisnumber(rb) && ttisnumber(rc) && !(rb->secret | rc->secret)) {                                          \
             lua_Number nb = nvalue(rb), nc = nvalue(rc);                                                               \
             setnvalue(L, ra, op(nb, nc));                                                                              \
         } else                                                                                                         \
@@ -582,7 +626,7 @@ reentry: /* entry point */
             }
             case OP_UNM: {
                 TValue *rb = RB(i);
-                if (ttisnumber(rb)) {
+                if (ttisnumber(rb) && !rb->secret) {
                     lua_Number nb = nvalue(rb);
                     setnvalue(L, ra, luai_numunm(nb));
                 } else {
@@ -592,19 +636,36 @@ reentry: /* entry point */
             }
             case OP_NOT: {
                 /* next assignment may change this value */
-                int res = l_isfalse(RB(i));
+                const TValue *rb = RB(i);
+                int secret = luaR_issecret(rb) && ttisboolean(rb);
+                int res;
+                if (secret && luaR_istainted(L)) {
+                    luaG_secreterror(L, rb, "negate");
+                }
+                res = l_isfalse(rb);
                 setbvalue(L, ra, res);
+                ra->secret = cast_byte(secret);
                 continue;
             }
             case OP_LEN: {
                 const TValue *rb = RB(i);
+                int secret = luaR_issecret(rb) || (ttistable(rb) && hvalue(rb)->secrecy != 0);
+                if (luaR_istainted(L)) {
+                    if (luaR_issecret(rb)) {
+                        luaG_secreterror(L, rb, "get length of");
+                    } else if (ttistable(rb) && (hvalue(rb)->secrecy & LUA_TABLESECRET_FORBIDDEN)) {
+                        luaG_forbiddenerror(L);
+                    }
+                }
                 switch (ttype(rb)) {
                     case LUA_TTABLE: {
                         setnvalue(L, ra, cast_num(luaH_getn(hvalue(rb))));
+                        ra->secret = cast_byte(secret);
                         break;
                     }
                     case LUA_TSTRING: {
                         setnvalue(L, ra, cast_num(tsvalue(rb)->len));
+                        ra->secret = cast_byte(secret);
                         break;
                     }
                     default: { /* try metamethod */
@@ -628,18 +689,31 @@ reentry: /* entry point */
             case OP_EQ: {
                 TValue *rb = RKB(i);
                 TValue *rc = RKC(i);
+                /* in game, comparing a secret with nil is allowed: types aren't secret */
+                if ((luaR_isblocked(L, rb) || luaR_isblocked(L, rc)) && !ttisnil(rb) && !ttisnil(rc)) {
+                    luaG_secreterror(L, luaR_issecret(rb) ? rb : rc, "compare");
+                }
                 Protect(if (equalobj(L, rb, rc) == GETARG_A(i)) dojump(L, pc, GETARG_sBx(*pc));) pc++;
                 continue;
             }
             case OP_LT: {
+                if (luaR_isblocked(L, RKB(i)) || luaR_isblocked(L, RKC(i))) {
+                    luaG_secreterror(L, luaR_issecret(RKB(i)) ? RKB(i) : RKC(i), "compare");
+                }
                 Protect(if (luaV_lessthan(L, RKB(i), RKC(i)) == GETARG_A(i)) dojump(L, pc, GETARG_sBx(*pc));) pc++;
                 continue;
             }
             case OP_LE: {
+                if (luaR_isblocked(L, RKB(i)) || luaR_isblocked(L, RKC(i))) {
+                    luaG_secreterror(L, luaR_issecret(RKB(i)) ? RKB(i) : RKC(i), "compare");
+                }
                 Protect(if (lessequal(L, RKB(i), RKC(i)) == GETARG_A(i)) dojump(L, pc, GETARG_sBx(*pc));) pc++;
                 continue;
             }
             case OP_TEST: {
+                if (ttisboolean(ra) && luaR_isblocked(L, ra)) {
+                    luaG_secreterror(L, ra, "perform boolean test on");
+                }
                 if (l_isfalse(ra) != GETARG_C(i))
                     dojump(L, pc, GETARG_sBx(*pc));
                 pc++;
@@ -647,6 +721,9 @@ reentry: /* entry point */
             }
             case OP_TESTSET: {
                 TValue *rb = RB(i);
+                if (ttisboolean(rb) && luaR_isblocked(L, rb)) {
+                    luaG_secreterror(L, rb, "perform boolean test on");
+                }
                 if (l_isfalse(rb) != GETARG_C(i)) {
                     setobjs2s(L, ra, rb);
                     dojump(L, pc, GETARG_sBx(*pc));
@@ -758,11 +835,12 @@ reentry: /* entry point */
                 const TValue *init = ra;
                 const TValue *plimit = ra + 1;
                 const TValue *pstep = ra + 2;
-                if (!tonumber(L, init, ra)) {
+                /* in game, secret bounds are treated as non-numbers */
+                if (luaR_isblocked(L, init) || !tonumber(L, init, ra)) {
                     luaG_runerror(L, "'for' initial value must be a number");
-                } else if (!tonumber(L, plimit, ra + 1)) {
+                } else if (luaR_isblocked(L, plimit) || !tonumber(L, plimit, ra + 1)) {
                     luaG_runerror(L, "'for' limit must be a number");
-                } else if (!tonumber(L, pstep, ra + 2)) {
+                } else if (luaR_isblocked(L, pstep) || !tonumber(L, pstep, ra + 2)) {
                     luaG_runerror(L, "'for' step must be a number");
                 }
                 setnvalue(L, ra, luai_numsub(nvalue(ra), nvalue(pstep)));

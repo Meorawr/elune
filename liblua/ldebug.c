@@ -611,6 +611,52 @@ void luaG_typeerror (lua_State *L, const TValue *o, const char *op) {
     }
 }
 
+/* error for an operation tainted code may not perform on a secret value */
+/* messages follow the game, e.g. "attempt to compare local 'v' (a secret number value, while
+** execution tainted by 'MyAddon')" and "attempt to perform string conversion on a secret string
+** value (execution tainted by 'MyAddon')" */
+static const char *secrettaint (lua_State *L) {
+    return (L->stacktaint != NULL) ? getstr(L->stacktaint) : NULL;
+}
+
+void luaG_secreterror (lua_State *L, const TValue *o, const char *op) {
+    const char *name = NULL;
+    const char *t = luaT_typenames[ttype(o)];
+    const char *taint = secrettaint(L);
+    const char *kind =
+        (isLua(L->ci) && isinstack(L->ci, o)) ? getobjname(L, L->ci, cast_int(o - L->base), &name) : NULL;
+    if (kind && taint) {
+        luaG_runerror(L, "attempt to %s %s '%s' (a secret %s value, while execution tainted by '%s')", op, kind, name,
+                      t, taint);
+    } else if (kind) {
+        luaG_runerror(L, "attempt to %s %s '%s' (a secret %s value)", op, kind, name, t);
+    } else if (taint) {
+        luaG_runerror(L, "attempt to %s a secret %s value (execution tainted by '%s')", op, t, taint);
+    } else {
+        luaG_runerror(L, "attempt to %s a secret %s value", op, t);
+    }
+}
+
+void luaG_secretconverror (lua_State *L, const TValue *o, const char *conversion) {
+    const char *taint = secrettaint(L);
+    const char *t = luaT_typenames[ttype(o)];
+    if (taint) {
+        luaG_runerror(L, "attempt to perform %s conversion on a secret %s value (execution tainted by '%s')",
+                      conversion, t, taint);
+    } else {
+        luaG_runerror(L, "attempt to perform %s conversion on a secret %s value", conversion, t);
+    }
+}
+
+void luaG_secretkeyerror (lua_State *L, int assign) {
+    luaG_runerror(L, "attempted to %s a table that cannot be indexed with secret keys",
+                  assign ? "perform indexed assignment on" : "index");
+}
+
+void luaG_forbiddenerror (lua_State *L) {
+    luaG_runerror(L, "attempted to index a forbidden table");
+}
+
 void luaG_concaterror (lua_State *L, StkId p1, StkId p2) {
     if (ttisstring(p1) || ttisnumber(p1)) {
         p1 = p2;
