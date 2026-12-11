@@ -70,8 +70,15 @@ static int table_getn (lua_State *L) {
     return 1;
 }
 
+/* Errors with the reference client's usage message if argument 1 is not a table. */
+static void checktableusage (lua_State *L, const char *usage) {
+    if (!lua_istable(L, 1)) {
+        luaL_argerror(L, 1, usage);
+    }
+}
+
 static int table_contains (lua_State *L) {
-    luaL_checktype(L, 1, LUA_TTABLE);
+    checktableusage(L, "Usage: local containsValue = table.contains(table [, value])");
     lua_pushnil(L);
     while (lua_next(L, 1)) {
         if (lua_equal(L, -1, 2)) {
@@ -88,7 +95,7 @@ static int table_contains (lua_State *L) {
 
 static int table_count (lua_State *L) {
     lua_Integer count = 0;
-    luaL_checktype(L, 1, LUA_TTABLE);
+    checktableusage(L, "Usage: local count = table.count(table)");
     lua_pushnil(L);
     while (lua_next(L, 1)) {
         ++count;
@@ -140,7 +147,7 @@ static int table_indexof (lua_State *L) {
 
 static int table_keys (lua_State *L) {
     int count = 0;
-    luaL_checktype(L, 1, LUA_TTABLE);
+    checktableusage(L, "Usage: local keys = table.keys(table)");
     lua_createtable(L, 0, 0);
     lua_pushnil(L);
     while (lua_next(L, 1)) {
@@ -155,7 +162,7 @@ static int table_getcountinfo (lua_State *L) {
     lua_Integer numEntries = 0;
     lua_Integer numPositiveIntegerKeys = 0;
     lua_Number maxPositiveIntegerKey = 0;
-    luaL_checktype(L, 1, LUA_TTABLE);
+    checktableusage(L, "Usage: local numEntries, numPositiveIntegerKeys, maxPositiveIntegerKey = table.getcountinfo(table)");
     lua_pushnil(L);
     while (lua_next(L, 1)) {
         ++numEntries;
@@ -263,11 +270,12 @@ static int table_removeunordered (lua_State *L) {
 }
 
 static int table_removevalue (lua_State *L) {
-    const int length = aux_getn(L, 1);
+    int length;
     int readIndex;
     int writeIndex = 1;
 
-    luaL_checktype(L, 1, LUA_TTABLE);
+    checktableusage(L, "Usage: local removedCount = table.removevalue(table [, value])");
+    length = aux_getn(L, 1);
     for (readIndex = 1; readIndex <= length; ++readIndex) {
         lua_rawgeti(L, 1, readIndex);
         if (lua_equal(L, -1, 2)) {
