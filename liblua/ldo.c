@@ -307,6 +307,9 @@ static StkId tryfuncTM (lua_State *L, StkId func) {
 int luaD_precall (lua_State *L, StkId func, int nresults) {
     LClosure *cl;
     ptrdiff_t funcr;
+    if (luaR_isblocked(L, func)) {
+        luaG_secreterror(L, func, "call");
+    }
     if (!ttisfunction(func)) { /* `func' is not a function? */
         func = tryfuncTM(L, func); /* check the `function' tag method */
     }
@@ -365,6 +368,7 @@ int luaD_precall (lua_State *L, StkId func, int nresults) {
         ci->entryticks = 0;
         ci->startticks = 0;
         ci->nresults = nresults;
+        ci->secretread = 0;
         cl->nopencalls++;
         if (L->hookmask & LUA_MASKCALL) {
             luaD_callhook(L, LUA_HOOKCALL, -1);
@@ -377,6 +381,12 @@ int luaD_precall (lua_State *L, StkId func, int nresults) {
         if (n < 0) { /* yielding? */
             return PCRYIELD;
         } else {
+            if (L->ci->secretread && !(curr_func(L)->c.secretargs & LUA_SECRETARGS_PASSTHROUGH)) {
+                StkId res;
+                for (res = L->top - n; res < L->top; res++) {
+                    res->secret = 1; /* results derived from secrets are secret */
+                }
+            }
             luaD_poscall(L, L->top - n);
             return PCRC;
         }
