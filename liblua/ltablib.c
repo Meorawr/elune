@@ -132,8 +132,7 @@ static int table_indexof (lua_State *L) {
     for (;;) {
         lua_rawgeti(L, 1, (int) index);
         if (lua_isnil(L, -1)) {
-            lua_pop(L, 1);
-            return 0;
+            return 1;
         }
         if (lua_equal(L, -1, 2)) {
             lua_pop(L, 1);
