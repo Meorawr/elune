@@ -1335,6 +1335,12 @@ case("table.indexof: returns the first matching array index", function()
     assert(table.indexof({ "alpha", "beta", "gamma" }, "missing") == nil)
 end)
 
+case("table.indexof: returns one nil when the value is not found", function()
+    assert(select("#", table.indexof({ "alpha", "beta" }, "missing")) == 1)
+    assert(select("#", table.indexof({}, "missing")) == 1)
+    assert(select("#", table.indexof({ "alpha", nil, "gamma" }, "gamma")) == 1)
+end)
+
 case("table.keys: returns all keys", function()
     local keys = table.keys({ alpha = 1, [4] = 2 })
     local foundAlpha, foundFour
