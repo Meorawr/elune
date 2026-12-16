@@ -63,8 +63,8 @@
 #define dummynode (&dummynode_)
 
 static const Node dummynode_ = {
-    { { NULL }, NULL, LUA_TNIL }, /* value */
-    { { { NULL }, NULL, LUA_TNIL, NULL } } /* key */
+    { { NULL }, NULL, LUA_TNIL, 0 }, /* value */
+    { { { NULL }, NULL, LUA_TNIL, 0, NULL } } /* key */
 };
 
 /*
@@ -349,6 +349,7 @@ Table *luaH_new (lua_State *L, int narray, int nhash) {
     t->metatable = NULL;
     t->flags = cast_byte(~0);
     t->frozen = 0;
+    t->secrecy = 0;
     /* temporary values (kept only if some malloc fails) */
     t->array = NULL;
     t->sizearray = 0;

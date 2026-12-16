@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+### Added
+- Added support for secret values, matching the restrictions the reference client applies to tainted code.
+  - Tainted code can store, pass, concatenate and format secrets, but arithmetic, comparisons (except with nil), boolean tests of secret booleans, length, indexing, calls and use as table keys raise errors. C functions raise errors when converting secrets, and report secret tables as type `secret`.
+  - Secure code may operate on secrets; derived values remain secret. Secure code storing a secret table key marks the table as secret and forbidden.
+- Added the `secretwrap`, `issecretvalue`, `issecrettable`, `canaccessvalue`, `canaccessallvalues`, `canaccesstable`, `canaccesssecrets`, `hasanysecretvalues`, `scrub`, `scrubsecretvalues`, and `dropsecretaccess` base library functions.
+- Added elune-specific `debug.secretunwrap`, `debug.setsecretargs`, `debug.getsecretargs`, and `debug.settablesecrecy` functions.
+- Added `lua_issecret`, `lua_setsecret`, `lua_cansecret`, `lua_gettablesecrecy`, `lua_settablesecrecy`, `lua_getsecretargs`, and `lua_setsecretargs` C APIs.
+
 ## [v4.0]
 ### Added
 - Added `LUA_DISABLE_LOADLIB` build option to disable the runtime dynamic module loader.

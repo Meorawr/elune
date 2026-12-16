@@ -62,7 +62,8 @@ typedef union {
 #define TValuefields                                                                                                   \
     Value value;                                                                                                       \
     TString *taint;                                                                                                    \
-    lu_byte tt
+    lu_byte tt;                                                                                                        \
+    lu_byte secret
 
 typedef struct lua_TValue {
     TValuefields;
@@ -195,6 +196,7 @@ typedef struct UpVal {
     CommonHeader;                                                                                                      \
     lu_byte isC;                                                                                                       \
     lu_byte nupvalues;                                                                                                 \
+    lu_byte secretargs; /* LUA_SECRETARGS_* policy (C functions only) */                                               \
     uint_least32_t nopencalls;                                                                                         \
     GCObject *gclist;                                                                                                  \
     struct Table *env;                                                                                                 \
@@ -248,6 +250,7 @@ typedef struct Table {
     lu_byte flags; /* 1<<p means tagmethod(p) is not present */
     lu_byte lsizenode; /* log2 of size of `node' array */
     lu_byte frozen;
+    lu_byte secrecy; /* LUA_TABLESECRET_* flags */
     struct Table *metatable;
     TValue *array; /* array part */
     Node *node;

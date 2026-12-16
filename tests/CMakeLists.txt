@@ -41,6 +41,18 @@ elune_target_copy_file(
   OUTPUT luatest_objectnames.lua
 )
 
+elune_target_copy_file(
+  luatest
+  SOURCE luatest_secrets.lua
+  OUTPUT luatest_secrets.lua
+)
+
+elune_target_copy_file(
+  luatest
+  SOURCE luatest_secrets_elune.lua
+  OUTPUT luatest_secrets_elune.lua
+)
+
 if(BUILD_CXX)
   get_property(_luatest_sources TARGET luatest PROPERTY SOURCES)
   list(FILTER _luatest_sources INCLUDE REGEX "\\.c$")

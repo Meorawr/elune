@@ -418,6 +418,63 @@ static void test_objectname_stack (void) {
     lua_close(L);
 }
 
+static void test_secret_value_flag (void) {
+    /* A pushed value starts public; the flag can be set and cleared, and
+     * copies of a secret value stay secret. */
+    lua_State *L = luatest_newstate();
+    lua_pushinteger(L, 1); /* [1] = 1 */
+    TEST_CHECK((!lua_issecret(L, 1)));
+    lua_setsecret(L, 1, 1);
+    TEST_CHECK((lua_issecret(L, 1)));
+    lua_pushvalue(L, 1); /* [2] = copy of [1] */
+    TEST_CHECK((lua_issecret(L, 2)));
+    lua_setsecret(L, 1, 0);
+    TEST_CHECK((!lua_issecret(L, 1)));
+    TEST_CHECK((lua_issecret(L, 2)));
+    TEST_CHECK((lua_gettop(L) == 2));
+    lua_close(L);
+}
+
+static int f_secret_tostring (lua_State *L) {
+    lua_pushstring(L, luaL_checkstring(L, 1)); /* converts argument 1 */
+    return 1;
+}
+
+static void test_secret_cfunction_secure (void) {
+    /* A secure caller may pass a secret to a C function that converts it; the
+     * function's results become secret. */
+    lua_State *L = luatest_newstate();
+    lua_pushcfunction(L, f_secret_tostring); /* [1] = function */
+    lua_pushliteral(L, "a"); /* [2] = secret argument */
+    lua_setsecret(L, 2, 1);
+    TEST_ASSERT((lua_pcall(L, 1, 1, 0) == 0)); /* [1] = result */
+    TEST_CHECK((lua_issecret(L, 1)));
+    TEST_CHECK((strcmp(lua_tostring(L, 1), "a") == 0));
+    lua_close(L);
+}
+
+static void test_secret_cfunction_tainted (void) {
+    /* A tainted caller may not have a C function convert a secret, unless
+     * the function's policy allows it. */
+    lua_State *L = luatest_newstate();
+    lua_setstacktaint(L, "TestAddon");
+    lua_pushcfunction(L, f_secret_tostring); /* [1] = function */
+    lua_pushvalue(L, 1); /* [2] = function */
+    lua_pushliteral(L, "a"); /* [3] = secret argument */
+    lua_setsecret(L, 3, 1);
+    TEST_ASSERT((lua_pcall(L, 1, 1, 0) != 0)); /* [2] = error message */
+    TEST_CHECK((strstr(lua_tostring(L, 2), "string conversion on a secret string value") != NULL));
+    lua_pop(L, 1);
+
+    lua_setsecretargs(L, 1, LUA_SECRETARGS_ALLOWTAINTED);
+    lua_pushvalue(L, 1); /* [2] = function */
+    lua_pushliteral(L, "a"); /* [3] = secret argument */
+    lua_setsecret(L, 3, 1);
+    TEST_ASSERT((lua_pcall(L, 1, 1, 0) == 0)); /* [2] = result */
+    TEST_CHECK((lua_issecret(L, 2)));
+    lua_close(L);
+}
+
 /*
 ** Scripted Test Cases
 */
@@ -506,6 +563,34 @@ static void test_objectnamescriptcases (void) {
     lua_close(L);
 }
 
+static void test_secretscriptcases (void) {
+    /* Reference-client cases run in the reference library environment. */
+    lua_State *L = luatest_newstate();
+    luaL_openlibsx(L, LUALIB_ELUNE);
+    lua_pushcclosure(L, &luatest_case, 0);
+    lua_setfield(L, LUA_GLOBALSINDEX, "case");
+
+    if (!TEST_CHECK((luaL_dofile(L, "luatest_secrets.lua") == 0))) {
+        TEST_MSG("%s", (luaL_optstring(L, -1, "<unknown script error>")));
+    }
+
+    lua_close(L);
+}
+
+static void test_secretelunescriptcases (void) {
+    /* Elune-only cases use the debug library helpers. */
+    lua_State *L = luatest_newstate();
+    luaL_openlibs(L);
+    lua_pushcclosure(L, &luatest_case, 0);
+    lua_setfield(L, LUA_GLOBALSINDEX, "case");
+
+    if (!TEST_CHECK((luaL_dofile(L, "luatest_secrets_elune.lua") == 0))) {
+        TEST_MSG("%s", (luaL_optstring(L, -1, "<unknown script error>")));
+    }
+
+    lua_close(L);
+}
+
 /*
 ** Test Case Registration
 */
@@ -531,6 +616,11 @@ TEST_LIST = {
     { "scripted test cases", test_scriptcases },
     { "coroutine script tests", test_coroutinescriptcases },
     { "profiling script tests", test_profilingscriptcases },
+    { "secret values: C API flag and copies", test_secret_value_flag },
+    { "secret values: secure callers get secret C function results", test_secret_cfunction_secure },
+    { "secret values: tainted callers need a C function policy", test_secret_cfunction_tainted },
+    { "secret value script tests", test_secretscriptcases },
+    { "secret value elune script tests", test_secretelunescriptcases },
     /* clang-format off */
     { NULL, NULL },
     /* clang-format on */

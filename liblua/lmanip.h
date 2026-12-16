@@ -16,30 +16,35 @@
 inline void setnilvalue (lua_State *L, TValue *dst) {
     dst->tt = LUA_TNIL;
     dst->taint = L->writetaint;
+    dst->secret = 0;
 }
 
 inline void setnvalue (lua_State *L, TValue *dst, lua_Number n) {
     dst->value.n = n;
     dst->tt = LUA_TNUMBER;
     dst->taint = L->writetaint;
+    dst->secret = 0;
 }
 
 inline void setpvalue (lua_State *L, TValue *dst, void *p) {
     dst->value.p = p;
     dst->tt = LUA_TLIGHTUSERDATA;
     dst->taint = L->writetaint;
+    dst->secret = 0;
 }
 
 inline void setbvalue (lua_State *L, TValue *dst, int b) {
     dst->value.b = b;
     dst->tt = LUA_TBOOLEAN;
     dst->taint = L->writetaint;
+    dst->secret = 0;
 }
 
 inline void setsvalue (lua_State *L, TValue *dst, TString *s) {
     dst->value.gc = cast(GCObject *, s);
     dst->tt = LUA_TSTRING;
     dst->taint = L->writetaint;
+    dst->secret = 0;
     checkliveness(G(L), dst);
 }
 
@@ -47,6 +52,7 @@ inline void setuvalue (lua_State *L, TValue *dst, Udata *u) {
     dst->value.gc = cast(GCObject *, u);
     dst->tt = LUA_TUSERDATA;
     dst->taint = L->writetaint;
+    dst->secret = 0;
     checkliveness(G(L), dst);
 }
 
@@ -54,6 +60,7 @@ inline void setthvalue (lua_State *L, TValue *dst, lua_State *th) {
     dst->value.gc = cast(GCObject *, th);
     dst->tt = LUA_TTHREAD;
     dst->taint = L->writetaint;
+    dst->secret = 0;
     checkliveness(G(L), dst);
 }
 
@@ -61,6 +68,7 @@ inline void setclvalue (lua_State *L, TValue *dst, Closure *cl) {
     dst->value.gc = cast(GCObject *, cl);
     dst->tt = LUA_TFUNCTION;
     dst->taint = L->writetaint;
+    dst->secret = 0;
     checkliveness(G(L), dst);
 }
 
@@ -68,6 +76,7 @@ inline void sethvalue (lua_State *L, TValue *dst, Table *h) {
     dst->value.gc = cast(GCObject *, h);
     dst->tt = LUA_TTABLE;
     dst->taint = L->writetaint;
+    dst->secret = 0;
     checkliveness(G(L), dst);
 }
 
@@ -75,12 +84,14 @@ inline void setptvalue (lua_State *L, TValue *dst, Proto *pt) {
     dst->value.gc = cast(GCObject *, pt);
     dst->tt = LUA_TPROTO;
     dst->taint = L->writetaint;
+    dst->secret = 0;
     checkliveness(G(L), dst);
 }
 
 inline void setobj (lua_State *L, TValue *dst, const TValue *src) {
     dst->value = src->value;
     dst->tt = src->tt;
+    dst->secret = src->secret;
     dst->taint = src->taint;
     checkliveness(G(L), dst);
 }
@@ -93,6 +104,7 @@ inline void setobj (lua_State *L, TValue *dst, const TValue *src) {
 inline void setobj2s (lua_State *L, StkId dst, const TValue *src) {
     dst->value = src->value;
     dst->tt = src->tt;
+    dst->secret = src->secret;
     dst->taint = src->taint;
 
     if (dst->taint == NULL) {
@@ -169,6 +181,7 @@ inline void setsvalue2s (lua_State *L, StkId dst, TString *src) {
 inline void rawsetobj (lua_State *L, TValue *dst, const TValue *src) {
     dst->value = src->value;
     dst->tt = src->tt;
+    dst->secret = src->secret;
     dst->taint = NULL;
     checkliveness(G(L), dst);
 }
@@ -177,6 +190,7 @@ inline void rawsetobj (lua_State *L, TValue *dst, const TValue *src) {
 inline void rawsetnilvalue (TValue *dst) {
     dst->tt = LUA_TNIL;
     dst->taint = NULL;
+    dst->secret = 0;
 }
 
 /* set numeric value (untainted) */
@@ -184,6 +198,7 @@ inline void rawsetnvalue (TValue *dst, lua_Number n) {
     dst->value.n = n;
     dst->tt = LUA_TNUMBER;
     dst->taint = NULL;
+    dst->secret = 0;
 }
 
 #endif

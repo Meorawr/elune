@@ -56,7 +56,9 @@ LUALIB_API int luaL_argerror (lua_State *L, int narg, const char *extramsg) {
 }
 
 LUALIB_API int luaL_typerror (lua_State *L, int narg, const char *tname) {
-    const char *msg = lua_pushfstring(L, "%s expected, got %s", tname, luaL_typename(L, narg));
+    /* in game, secrets are reported as type 'secret' to tainted callers */
+    const char *got = (lua_issecret(L, narg) && !lua_cansecret(L)) ? "secret" : luaL_typename(L, narg);
+    const char *msg = lua_pushfstring(L, "%s expected, got %s", tname, got);
     return luaL_argerror(L, narg, msg);
 }
 
@@ -133,7 +135,7 @@ LUALIB_API void luaL_checkstack (lua_State *L, int space, const char *mes) {
 }
 
 LUALIB_API void luaL_checktype (lua_State *L, int narg, int t) {
-    if (lua_type(L, narg) != t) {
+    if (lua_type(L, narg) != t || (lua_issecret(L, narg) && !lua_cansecret(L))) {
         tag_error(L, narg, t);
     }
 }
