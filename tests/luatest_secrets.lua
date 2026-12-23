@@ -142,7 +142,6 @@ local cases = {
     { "secretwrap result", function() return secretwrap(1) end, "ok", "<secret>" },
     -- comparisons and error texts in Lua
     { "== nil", function(v) return v == nil, nil == v end, "ok", "false,false", S(1) },
-    -- not recorded in the client yet: addons there compare a secret GUID with a creature's number
     { "== another type", function(v) return v == 1, 1 == v, v ~= 1, v == true end, "ok", "false,false,true,false", S("x") },
     { "== true", function(v) return v == true end, "error", "attempt to compare local 'v' (a secret boolean value, while execution tainted by '%TAINT%')", S(true) },
     { "field arithmetic", function(t) return t.x + 1 end, "error", "attempt to perform arithmetic on field 'x' (a secret number value, while execution tainted by '%TAINT%')", {x = S(1)} },
@@ -155,7 +154,6 @@ local cases = {
     { "error with secret", function(v) return pcall(error, v) end, "ok", "false,<secret>", S("boom") },
     -- C functions: comparisons, lengths, booleans
     { "rawequal", function(v) return rawequal(v, 1) end, "error", "attempt to compare a secret number value (execution tainted by '%TAINT%')", S(1) },
-    -- not recorded in the client yet
     { "rawequal another type", function(v) return rawequal(v, 1), rawequal(1, v) end, "ok", "false,false", S("x") },
     { "table.sort", function(a, b) local t = {a, b}; table.sort(t) end, "error", "attempt to compare a secret number value (execution tainted by '%TAINT%')", S(2), S(1) },
     { "table.getn secret table", function(v) return table.getn(v) end, "error", "bad argument #1 to 'getn' (table expected, got secret)", S({1}) },

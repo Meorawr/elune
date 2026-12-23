@@ -453,6 +453,42 @@ static void test_secret_cfunction_secure (void) {
     lua_close(L);
 }
 
+static int f_secret_totable (lua_State *L) {
+    luaL_checkstring(L, 1); /* converts argument 1 */
+    lua_createtable(L, 0, 2); /* [2] = result */
+    lua_pushinteger(L, 1);
+    lua_setfield(L, 2, "value");
+    lua_createtable(L, 1, 1); /* [3] = table in the result */
+    lua_pushinteger(L, 2);
+    lua_rawseti(L, 3, 1);
+    lua_pushvalue(L, 2);
+    lua_setfield(L, 3, "outer"); /* which holds the result in turn */
+    lua_setfield(L, 2, "inner");
+    return 1;
+}
+
+static void test_secret_cfunction_table (void) {
+    /* A table that a C function returns after converting a secret is neither
+     * a secret nor a secret table. The values in it are secrets, those of the
+     * tables in it included; a table that holds itself ends the walk. */
+    lua_State *L = luatest_newstate();
+    lua_pushcfunction(L, f_secret_totable); /* [1] = function */
+    lua_pushliteral(L, "a"); /* [2] = secret argument */
+    lua_setsecret(L, 2, 1);
+    TEST_ASSERT((lua_pcall(L, 1, 1, 0) == 0)); /* [1] = result */
+    TEST_CHECK((lua_istable(L, 1) && !lua_issecret(L, 1)));
+    TEST_CHECK((lua_gettablesecrecy(L, 1) == 0));
+    lua_getfield(L, 1, "value"); /* [2] = value in the result */
+    TEST_CHECK((lua_issecret(L, 2)));
+    lua_getfield(L, 1, "inner"); /* [3] = table in the result */
+    TEST_CHECK((lua_istable(L, 3) && !lua_issecret(L, 3)));
+    TEST_CHECK((lua_gettablesecrecy(L, 3) == 0));
+    lua_rawgeti(L, 3, 1); /* [4] = value in that table */
+    TEST_CHECK((lua_issecret(L, 4)));
+    TEST_CHECK((lua_gettop(L) == 4));
+    lua_close(L);
+}
+
 static void test_secret_cfunction_tainted (void) {
     /* A tainted caller may not have a C function convert a secret, unless
      * the function's policy allows it. */
@@ -618,6 +654,7 @@ TEST_LIST = {
     { "profiling script tests", test_profilingscriptcases },
     { "secret values: C API flag and copies", test_secret_value_flag },
     { "secret values: secure callers get secret C function results", test_secret_cfunction_secure },
+    { "secret values: a C function's table result holds secrets", test_secret_cfunction_table },
     { "secret values: tainted callers need a C function policy", test_secret_cfunction_tainted },
     { "secret value script tests", test_secretscriptcases },
     { "secret value elune script tests", test_secretelunescriptcases },

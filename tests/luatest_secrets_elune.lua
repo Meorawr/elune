@@ -39,13 +39,17 @@ case("secrets: secure comparisons return plain booleans", function()
     assert(equal and not issecretvalue(equal))
 end)
 
-case("secrets: a table derived from a secret can be read, and holds secrets", function()
+case("secrets: a table derived from a secret holds secrets, and is no secret table", function()
     -- A C function that converts a secret argument returns secrets; a table
-    -- it returns is no secret itself, but what is read from it is.
+    -- it returns is neither a secret nor a secret table, but what it holds is.
     local parts = strsplittable(",", secretwrap("a,b"))
     assert(type(parts) == "table" and not issecretvalue(parts))
-    assert(issecrettable(parts))
+    assert(not issecrettable(parts))
     assert(parts[1] == "a" and issecretvalue(parts[1]))
+
+    -- Only what the function put there: a later value is what was stored.
+    parts[3] = "c"
+    assert(not issecretvalue(parts[3]))
 
     local ok, part = runtainted(function(t)
         return t[2]
