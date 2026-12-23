@@ -1486,16 +1486,6 @@ case("securecallmethod: ignores methods inherited through __index", function()
     assert(string.find(lasterror, "attempt to call a nil value", 1, true), lasterror)
 end)
 
-case("math.random: gives numbers in range", function()
-    for _ = 1, 100 do
-        local fraction = math.random()
-        assert(fraction >= 0 and fraction < 1)
-
-        local integer = math.random(10)
-        assert(integer >= 1 and integer <= 10 and math.floor(integer) == integer)
-    end
-end)
-
 case("math.clamp: clamps to an inclusive range", function()
     assert(math.clamp(5, 0, 10) == 5)
     assert(math.clamp(-5, 0, 10) == 0)
@@ -1536,6 +1526,16 @@ end)
 case("math.normalize: maps a range to relative positions", function()
     assert(math.normalize(15, 10, 20) == 0.5)
     assert(math.normalize(5, 10, 20) == -0.5)
+end)
+
+case("math.random: gives numbers in range", function()
+    for _ = 1, 100 do
+        local fraction = math.random()
+        assert(fraction >= 0 and fraction < 1)
+
+        local integer = math.random(10)
+        assert(integer >= 1 and integer <= 10 and math.floor(integer) == integer)
+    end
 end)
 
 case("math.remap: maps between ranges and extrapolates", function()
