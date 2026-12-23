@@ -1595,6 +1595,17 @@ case("string.trim: handles null bytes", function()
     assert(string.trim(" \000alpha\000 ", " ") == "\000alpha\000")
 end)
 
+case("string.concat: concatenates its arguments", function()
+    assert(type(string.concat) == "function")
+    assert(string.concat("a", 1, "b") == "a1b")
+    assert(("x"):concat("y") == "xy")
+end)
+
+case("string.concat: no arguments returns an empty string", function()
+    assert(string.concat() == "")
+    assert(select("#", string.concat()) == 1)
+end)
+
 case("string.join: validates the separator", function()
     local ok, err = pcall(string.join)
     assert(not ok)

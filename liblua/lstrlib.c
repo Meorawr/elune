@@ -1129,6 +1129,7 @@ static int strlenutf8 (lua_State *L) {
 static const luaL_Reg strlib_shared[] = {
     { "byte", str_byte },
     { "char", str_char },
+    { "concat", str_concat },
     { "contains", str_contains },
     { "endswith", str_endswith },
     { "find", str_find },
