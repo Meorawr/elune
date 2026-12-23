@@ -558,7 +558,8 @@ static int db_stack (lua_State *L) {
             if (!lua_getstack(L1, level + nbase, &ar)) {
                 level--;
             } else {
-                lua_pushliteral(L, "...\n");
+                /* in the reference client no line break follows the dots: the base levels go on right after them */
+                lua_pushliteral(L, "...");
                 while (lua_getstack(L1, level + nbase, &ar)) {
                     level++;
                 }
@@ -569,7 +570,14 @@ static int db_stack (lua_State *L) {
         }
 
         lua_getinfo(L1, "Snl", &ar);
-        lua_pushfstring(L, "%s:", ar.short_src);
+        /* the reference client puts the chunk's name in brackets, whole: only a leading '@' goes */
+        if (*ar.what == 'C') {
+            lua_pushliteral(L, "[C]:");
+        } else if (*ar.what == 't') {
+            lua_pushliteral(L, "[tail call]:");
+        } else {
+            lua_pushfstring(L, "[%s]:", (ar.source[0] == '@') ? ar.source + 1 : ar.source);
+        }
 
         if (ar.currentline > 0) {
             lua_pushfstring(L, "%d:", ar.currentline);
@@ -580,7 +588,7 @@ static int db_stack (lua_State *L) {
             case 'l':
             case 'f':
             case 'm':
-                lua_pushfstring(L, " in function `%s'", ar.name);
+                lua_pushfstring(L, " in function '%s'", ar.name);
                 break;
             default: {
                 if (*ar.what == 'm') {

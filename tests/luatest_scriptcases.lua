@@ -2688,6 +2688,114 @@ case("debuglocals: can be called anywhere", function()
     assert(select("#", debuglocals()) > 0)
 end)
 
+-- These tests verify how 'debugstack' writes its lines: a chunk's name in
+-- brackets, a function's name in plain quotes, and dots for the levels left
+-- out that no line break follows.
+case("debugstack: names the chunk in brackets", function()
+    local stack = debugstack(1, 1, 0)
+    local chunk, short = string.match(stack, "^%[(.-)%]:%d+: in function <(.-):%d+>\n%.%.%.$")
+    assert(chunk, stack)
+
+    -- The line starts with the chunk's whole name, where the description of
+    -- the function keeps only the end of a long one.
+    if string.sub(short, 1, 3) == "..." then
+        assert(string.sub(chunk, -(#short - 3)) == string.sub(short, 4), stack)
+    else
+        assert(chunk == short, stack)
+    end
+end)
+
+case("debugstack: names a chunk loaded from a string by its name", function()
+    local chunk = assert(loadstring("return function() return debugstack(1, 1, 0) end", "*Named:1_OnLoad"))
+    local stack = chunk()()
+    assert(stack == '[*Named:1_OnLoad]:1: in function <[string "*Named:1_OnLoad"]:1>\n...', stack)
+end)
+
+case("debugstack: names a chunk loaded from a string in full", function()
+    local code = "return function() return debugstack(1, 1, 0) end"
+    local longname = "*" .. string.rep("LongName", 10) .. ":1_OnLoad"
+
+    local function stackof(source, name)
+        local stack = assert(loadstring(source, name))()()
+        return stack
+    end
+
+    local stack = stackof(code)
+    assert(
+        stack == "[" .. code .. ']:1: in function <[string "return function() return debugstack(1, 1, 0..."]:1>\n...',
+        stack
+    )
+
+    stack = stackof("\n" .. code)
+    assert(stack == "[\n" .. code .. ']:2: in function <[string "..."]:2>\n...', stack)
+
+    stack = stackof(code, longname)
+    assert(
+        stack
+            == "["
+                .. longname
+                .. ']:1: in function <[string "*LongNameLongNameLongNameLongNameLongNameLo..."]:1>\n...',
+        stack
+    )
+
+    stack = stackof(code, "[bracket]")
+    assert(stack == '[[bracket]]:1: in function <[string "[bracket]"]:1>\n...', stack)
+end)
+
+case("debugstack: drops the @ of a chunk name, but keeps the =", function()
+    local code = "return function() return debugstack(1, 1, 0) end"
+
+    local stack = assert(loadstring(code, "@Some/File.lua"))()()
+    assert(stack == "[Some/File.lua]:1: in function <Some/File.lua:1>\n...", stack)
+
+    stack = assert(loadstring(code, "=equals"))()()
+    assert(stack == "[=equals]:1: in function <equals:1>\n...", stack)
+end)
+
+case("debugstack: names a tail call", function()
+    local function leaf(...)
+        local stack = debugstack(...)
+        return stack
+    end
+
+    local function tail(...)
+        return leaf(...)
+    end
+
+    local stack = tail(2, 1, 0)
+    assert(stack == "[tail call]: ?\n...", stack)
+
+    stack = tail(1, 3, 0)
+    assert(
+        string.match(stack, "^%[.-%]:%d+: in function <.->\n%[tail call%]: %?\n%[.-%]:%d+: in function <.->\n"),
+        stack
+    )
+end)
+
+case("debugstack: quotes function names", function()
+    local stack
+
+    secureexecuterange({ true }, function()
+        stack = debugstack(2, 1, 0)
+    end)
+
+    assert(stack == "[C]: in function 'secureexecuterange'\n...", stack)
+end)
+
+case("debugstack: base levels follow the dots directly", function()
+    local function deep(depth)
+        if depth > 0 then
+            return (deep(depth - 1))
+        end
+
+        return debugstack(1, 1, 1)
+    end
+
+    local stack = deep(3)
+    assert(string.match(stack, "\n%.%.%.(.)") == "[", stack)
+    assert(string.sub(stack, -1) == "\n", stack)
+end)
+
 -- This test verifies that changes made in patch 10.2.0 now prevent the use of
 -- NaN values as table keys, as is consistent with a stock build of Lua where
 -- math optimizations are disabled.

@@ -389,6 +389,29 @@ static void test_securecopy_deep_graph (void) {
     lua_close(L);
 }
 
+static void test_debugstack_long_chunkname (void) {
+    /* A stack line starts with the whole name of the file a chunk came from;
+     * only the description of a function shortens it to LUA_IDSIZE. The
+     * stack is the function that asks (level 1) and the main chunk that
+     * called it, which is all there is: no levels are left out. */
+
+    static const char name[] = "@Interface/AddOns/Example/PathLongEnoughToSeeHowStackLinesShortenIt/Deep.lua";
+    static const char code[] = "local stack = (function() return debugstack(1, 1, 0) end)() return stack";
+    static const char expected[] =
+        "[Interface/AddOns/Example/PathLongEnoughToSeeHowStackLinesShortenIt/Deep.lua]:1: in function "
+        "<...e/PathLongEnoughToSeeHowStackLinesShortenIt/Deep.lua:1>\n"
+        "[Interface/AddOns/Example/PathLongEnoughToSeeHowStackLinesShortenIt/Deep.lua]:1: in main chunk\n";
+
+    lua_State *L = luatest_newstate();
+    luaL_openlibsx(L, LUALIB_ELUNE);
+    TEST_ASSERT((luaL_loadbuffer(L, code, sizeof(code) - 1, name) == 0));
+    TEST_ASSERT((lua_pcall(L, 0, 1, 0) == 0));
+    if (!TEST_CHECK((strcmp(lua_tostring(L, -1), expected) == 0))) {
+        TEST_MSG("%s", lua_tostring(L, -1));
+    }
+    lua_close(L);
+}
+
 static void test_objectname_stack (void) {
     /* Naming consumes only the name; lookup pushes only registered names.
      * Negative indices must continue to identify the original userdata. */
@@ -511,6 +534,7 @@ static void test_objectnamescriptcases (void) {
 */
 
 TEST_LIST = {
+    { "debugstack: a line starts with a long chunk name in full", test_debugstack_long_chunkname },
     { "object names: C API stack effects", test_objectname_stack },
     { "object name script tests", test_objectnamescriptcases },
     { "luaL_securecopy: table visits preserve caller taint independently", test_securecopy_taint_isolation },
