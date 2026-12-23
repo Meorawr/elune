@@ -1516,6 +1516,56 @@ case("calling what is no function: the error names neither the value nor its typ
         local number = 1
         number()
     end) == "attempt to call a nil value")
+    assert(message(function()
+        object.count = 1
+        object.count()
+    end) == "attempt to call a nil value")
+    assert(message(function()
+        local t = {}
+        t()
+    end) == "attempt to call a nil value")
+    assert(message(function()
+        local t = {}
+        t[1]()
+    end) == "attempt to call a nil value")
+end)
+
+case("assigning into what is no table: the error says so", function()
+    local object = {}
+    local ok, err = pcall(function()
+        object.missing.x = 1
+    end)
+
+    assert(not ok)
+    assert(
+        string.gsub(err, "^.-:%d+: ", "") == "attempt to perform indexed assignment on field 'missing' (a nil value)",
+        err
+    )
+end)
+
+case("type errors: a table element is a field named '?'", function()
+    local function message(func)
+        local ok, err = pcall(func)
+        assert(not ok)
+        return (string.gsub(err, "^.-:%d+: ", ""))
+    end
+
+    assert(message(function()
+        local t = {}
+        return t[1].x
+    end) == "attempt to index field '?' (a nil value)")
+    assert(message(function()
+        local t = {}
+        return t[1] + 1
+    end) == "attempt to perform arithmetic on field '?' (a nil value)")
+    assert(message(function()
+        local t = {}
+        return "a" .. t[1]
+    end) == "attempt to concatenate field '?' (a nil value)")
+    assert(message(function()
+        local t = {}
+        return #t[1]
+    end) == "attempt to get length of field '?' (a nil value)")
 end)
 
 case("math.clamp: clamps to an inclusive range", function()

@@ -142,7 +142,8 @@ void luaV_settable (lua_State *L, const TValue *t, TValue *key, StkId val) {
             }
             /* else will try the tag method */
         } else if (ttisnil(tm = luaT_gettmbyobj(L, t, TM_NEWINDEX))) {
-            luaG_typeerror(L, t, "index");
+            /* the reference client tells an assignment from a read */
+            luaG_typeerror(L, t, "perform indexed assignment on");
         }
         luaR_taintstack(L, tm->taint); /* propagate 'tm' taint to stack */
         if (ttisfunction(tm)) {
