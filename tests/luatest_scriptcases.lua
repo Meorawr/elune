@@ -1486,6 +1486,38 @@ case("securecallmethod: ignores methods inherited through __index", function()
     assert(string.find(lasterror, "attempt to call a nil value", 1, true), lasterror)
 end)
 
+case("calling what is no function: the error names neither the value nor its type", function()
+    local function message(func)
+        local ok, err = pcall(func)
+        assert(not ok)
+        return (string.gsub(err, "^.-:%d+: ", ""))
+    end
+
+    local missingUpvalue = nil
+    local object = {}
+
+    assert(message(function()
+        NoSuchGlobalFunction() -- luacheck: ignore 113
+    end) == "attempt to call a nil value")
+    assert(message(function()
+        local missing = nil
+        missing()
+    end) == "attempt to call a nil value")
+    assert(message(function()
+        missingUpvalue()
+    end) == "attempt to call a nil value")
+    assert(message(function()
+        object.missing()
+    end) == "attempt to call a nil value")
+    assert(message(function()
+        object:missing()
+    end) == "attempt to call a nil value")
+    assert(message(function()
+        local number = 1
+        number()
+    end) == "attempt to call a nil value")
+end)
+
 case("math.clamp: clamps to an inclusive range", function()
     assert(math.clamp(5, 0, 10) == 5)
     assert(math.clamp(-5, 0, 10) == 0)

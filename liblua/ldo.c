@@ -290,7 +290,8 @@ static StkId tryfuncTM (lua_State *L, StkId func) {
     StkId p;
     ptrdiff_t funcr = savestack(L, func);
     if (!ttisfunction(tm)) {
-        luaG_typeerror(L, func, "call");
+        /* the reference client words this alike for every value, whatever names it */
+        luaG_runerror(L, "attempt to call a nil value");
     }
     /* Open a hole inside the stack at `func' */
     for (p = L->top; p > func; p--) {
