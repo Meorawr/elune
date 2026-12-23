@@ -29,6 +29,10 @@
 #include <sys/random.h>
 #endif
 
+#if defined(__EMSCRIPTEN__)
+#include <emscripten.h>
+#endif
+
 #define FREELIST_REF 0 /* free list of references */
 
 /*
@@ -1252,6 +1256,9 @@ LUALIB_API lua_Number luaL_securerandom (lua_State *L) {
     uint32_t i;
     BCryptGenRandom(NULL, (PUCHAR) &i, sizeof(i), BCRYPT_USE_SYSTEM_PREFERRED_RNG);
     return ((lua_Number) i / UINT32_MAX);
+#elif defined(__EMSCRIPTEN__)
+    /* the embedder's generator: Math.random, unless it replaces emscripten_random */
+    return (lua_Number) emscripten_random();
 #else
     luaL_error(L, "secure random generator not available on this platform");
     return 0;
