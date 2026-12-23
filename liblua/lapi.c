@@ -302,9 +302,9 @@ LUA_API int lua_isuserdata (lua_State *L, int idx) {
     return (ttisuserdata(o) || ttislightuserdata(o));
 }
 
-/* comparisons of secrets in C functions (rawequal, table.sort); comparing with nil is allowed */
+/* comparisons of secrets in C functions (rawequal, table.sort); comparing with a value of another type is allowed */
 static void secretcompare (lua_State *L, const TValue *o1, const TValue *o2) {
-    if ((luaR_issecret(o1) || luaR_issecret(o2)) && !ttisnil(o1) && !ttisnil(o2)) {
+    if ((luaR_issecret(o1) || luaR_issecret(o2)) && ttype(o1) == ttype(o2) && !ttisnil(o1)) {
         const TValue *o = luaR_issecret(o1) ? o1 : o2;
         if (!canconvertsecret(L)) {
             luaG_secreterror(L, o, "compare");

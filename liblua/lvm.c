@@ -689,8 +689,8 @@ reentry: /* entry point */
             case OP_EQ: {
                 TValue *rb = RKB(i);
                 TValue *rc = RKC(i);
-                /* in game, comparing a secret with nil is allowed: types aren't secret */
-                if ((luaR_isblocked(L, rb) || luaR_isblocked(L, rc)) && !ttisnil(rb) && !ttisnil(rc)) {
+                /* in game, comparing a secret with a value of another type is allowed: types aren't secret */
+                if ((luaR_isblocked(L, rb) || luaR_isblocked(L, rc)) && ttype(rb) == ttype(rc) && !ttisnil(rb)) {
                     luaG_secreterror(L, luaR_issecret(rb) ? rb : rc, "compare");
                 }
                 Protect(if (equalobj(L, rb, rc) == GETARG_A(i)) dojump(L, pc, GETARG_sBx(*pc));) pc++;
