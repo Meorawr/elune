@@ -2711,6 +2711,67 @@ case("debugstack: names a chunk loaded from a string by its name", function()
     assert(stack == '[*Named:1_OnLoad]:1: in function <[string "*Named:1_OnLoad"]:1>\n...', stack)
 end)
 
+case("debugstack: names a chunk loaded from a string in full", function()
+    local code = "return function() return debugstack(1, 1, 0) end"
+    local longname = "*" .. string.rep("LongName", 10) .. ":1_OnLoad"
+
+    local function stackof(source, name)
+        local stack = assert(loadstring(source, name))()()
+        return stack
+    end
+
+    local stack = stackof(code)
+    assert(
+        stack == "[" .. code .. ']:1: in function <[string "return function() return debugstack(1, 1, 0..."]:1>\n...',
+        stack
+    )
+
+    stack = stackof("\n" .. code)
+    assert(stack == "[\n" .. code .. ']:2: in function <[string "..."]:2>\n...', stack)
+
+    stack = stackof(code, longname)
+    assert(
+        stack
+            == "["
+                .. longname
+                .. ']:1: in function <[string "*LongNameLongNameLongNameLongNameLongNameLo..."]:1>\n...',
+        stack
+    )
+
+    stack = stackof(code, "[bracket]")
+    assert(stack == '[[bracket]]:1: in function <[string "[bracket]"]:1>\n...', stack)
+end)
+
+case("debugstack: drops the @ of a chunk name, but keeps the =", function()
+    local code = "return function() return debugstack(1, 1, 0) end"
+
+    local stack = assert(loadstring(code, "@Some/File.lua"))()()
+    assert(stack == "[Some/File.lua]:1: in function <Some/File.lua:1>\n...", stack)
+
+    stack = assert(loadstring(code, "=equals"))()()
+    assert(stack == "[=equals]:1: in function <equals:1>\n...", stack)
+end)
+
+case("debugstack: names a tail call", function()
+    local function leaf(...)
+        local stack = debugstack(...)
+        return stack
+    end
+
+    local function tail(...)
+        return leaf(...)
+    end
+
+    local stack = tail(2, 1, 0)
+    assert(stack == "[tail call]: ?\n...", stack)
+
+    stack = tail(1, 3, 0)
+    assert(
+        string.match(stack, "^%[.-%]:%d+: in function <.->\n%[tail call%]: %?\n%[.-%]:%d+: in function <.->\n"),
+        stack
+    )
+end)
+
 case("debugstack: quotes function names", function()
     local stack
 

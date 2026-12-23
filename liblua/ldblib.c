@@ -506,19 +506,6 @@ static int db_debugprofilestop (lua_State *L) {
     return 1;
 }
 
-/*
- * A stack line starts with the chunk's whole name, where error messages and the line's own
- * "in function <...>" shorten it to LUA_IDSIZE: libraries find their own folder in
- * debugstack(1, 1, 0), however deep it lies. A chunk that is named by its text (a string's) is
- * its short form unless the name is one short line.
- */
-static const char *db_stacksource (lua_Debug *ar) {
-    if (ar->source[0] == '@' || ar->source[0] == '=') {
-        return ar->source + 1;
-    }
-    return (strchr(ar->source, '\n') == NULL && strlen(ar->source) < LUA_IDSIZE) ? ar->source : ar->short_src;
-}
-
 static int db_stack (lua_State *L) {
     lua_State *L1 = L;
     int level = 1;
@@ -583,11 +570,13 @@ static int db_stack (lua_State *L) {
         }
 
         lua_getinfo(L1, "Snl", &ar);
-        /* the reference client names a chunk in brackets, as it does "[C]" and "[string ...]" */
-        if (db_stacksource(&ar)[0] == '[') {
-            lua_pushfstring(L, "%s:", db_stacksource(&ar));
+        /* the reference client puts the chunk's name in brackets, whole: only a leading '@' goes */
+        if (*ar.what == 'C') {
+            lua_pushliteral(L, "[C]:");
+        } else if (*ar.what == 't') {
+            lua_pushliteral(L, "[tail call]:");
         } else {
-            lua_pushfstring(L, "[%s]:", db_stacksource(&ar));
+            lua_pushfstring(L, "[%s]:", (ar.source[0] == '@') ? ar.source + 1 : ar.source);
         }
 
         if (ar.currentline > 0) {
