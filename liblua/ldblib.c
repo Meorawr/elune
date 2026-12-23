@@ -506,6 +506,19 @@ static int db_debugprofilestop (lua_State *L) {
     return 1;
 }
 
+/*
+ * A stack line starts with the chunk's whole name, where error messages and the line's own
+ * "in function <...>" shorten it to LUA_IDSIZE: libraries find their own folder in
+ * debugstack(1, 1, 0), however deep it lies. A chunk that is named by its text (a string's) is
+ * its short form unless the name is one short line.
+ */
+static const char *db_stacksource (lua_Debug *ar) {
+    if (ar->source[0] == '@' || ar->source[0] == '=') {
+        return ar->source + 1;
+    }
+    return (strchr(ar->source, '\n') == NULL && strlen(ar->source) < LUA_IDSIZE) ? ar->source : ar->short_src;
+}
+
 static int db_stack (lua_State *L) {
     lua_State *L1 = L;
     int level = 1;
@@ -558,7 +571,8 @@ static int db_stack (lua_State *L) {
             if (!lua_getstack(L1, level + nbase, &ar)) {
                 level--;
             } else {
-                lua_pushliteral(L, "...\n");
+                /* in the reference client no line break follows the dots: the base levels go on right after them */
+                lua_pushliteral(L, "...");
                 while (lua_getstack(L1, level + nbase, &ar)) {
                     level++;
                 }
@@ -569,7 +583,12 @@ static int db_stack (lua_State *L) {
         }
 
         lua_getinfo(L1, "Snl", &ar);
-        lua_pushfstring(L, "%s:", ar.short_src);
+        /* the reference client names a chunk in brackets, as it does "[C]" and "[string ...]" */
+        if (db_stacksource(&ar)[0] == '[') {
+            lua_pushfstring(L, "%s:", db_stacksource(&ar));
+        } else {
+            lua_pushfstring(L, "[%s]:", db_stacksource(&ar));
+        }
 
         if (ar.currentline > 0) {
             lua_pushfstring(L, "%d:", ar.currentline);
@@ -580,7 +599,7 @@ static int db_stack (lua_State *L) {
             case 'l':
             case 'f':
             case 'm':
-                lua_pushfstring(L, " in function `%s'", ar.name);
+                lua_pushfstring(L, " in function '%s'", ar.name);
                 break;
             default: {
                 if (*ar.what == 'm') {

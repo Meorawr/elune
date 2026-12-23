@@ -2688,6 +2688,53 @@ case("debuglocals: can be called anywhere", function()
     assert(select("#", debuglocals()) > 0)
 end)
 
+-- These tests verify how 'debugstack' writes its lines: a chunk's name in
+-- brackets, a function's name in plain quotes, and dots for the levels left
+-- out that no line break follows.
+case("debugstack: names the chunk in brackets", function()
+    local stack = debugstack(1, 1, 0)
+    local chunk, short = string.match(stack, "^%[(.-)%]:%d+: in function <(.-):%d+>\n%.%.%.$")
+    assert(chunk, stack)
+
+    -- The line starts with the chunk's whole name, where the description of
+    -- the function keeps only the end of a long one.
+    if string.sub(short, 1, 3) == "..." then
+        assert(string.sub(chunk, -(#short - 3)) == string.sub(short, 4), stack)
+    else
+        assert(chunk == short, stack)
+    end
+end)
+
+case("debugstack: names a chunk loaded from a string by its name", function()
+    local chunk = assert(loadstring("return function() return debugstack(1, 1, 0) end", "*Named:1_OnLoad"))
+    local stack = chunk()()
+    assert(stack == '[*Named:1_OnLoad]:1: in function <[string "*Named:1_OnLoad"]:1>\n...', stack)
+end)
+
+case("debugstack: quotes function names", function()
+    local stack
+
+    secureexecuterange({ true }, function()
+        stack = debugstack(2, 1, 0)
+    end)
+
+    assert(stack == "[C]: in function 'secureexecuterange'\n...", stack)
+end)
+
+case("debugstack: base levels follow the dots directly", function()
+    local function deep(depth)
+        if depth > 0 then
+            return (deep(depth - 1))
+        end
+
+        return debugstack(1, 1, 1)
+    end
+
+    local stack = deep(3)
+    assert(string.match(stack, "\n%.%.%.(.)") == "[", stack)
+    assert(string.sub(stack, -1) == "\n", stack)
+end)
+
 -- This test verifies that changes made in patch 10.2.0 now prevent the use of
 -- NaN values as table keys, as is consistent with a stock build of Lua where
 -- math optimizations are disabled.
