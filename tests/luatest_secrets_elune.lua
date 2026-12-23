@@ -7,6 +7,7 @@
 -- luacheck: globals forceinsecure securecall secretwrap issecretvalue issecrettable canaccesstable
 -- luacheck: globals scrub scrubsecretvalues secretunwrap debug.secretunwrap debug.setsecretargs
 -- luacheck: globals debug.getsecretargs debug.settablesecrecy
+-- luacheck: globals strsplittable
 
 -- Runs 'func' with tainted execution; returns pcall's results.
 local function runtainted(func, ...)
@@ -36,6 +37,20 @@ end)
 case("secrets: secure comparisons return plain booleans", function()
     local equal = (secretwrap(5) == 5)
     assert(equal and not issecretvalue(equal))
+end)
+
+case("secrets: a table derived from a secret can be read, and holds secrets", function()
+    -- A C function that converts a secret argument returns secrets; a table
+    -- it returns is no secret itself, but what is read from it is.
+    local parts = strsplittable(",", secretwrap("a,b"))
+    assert(type(parts) == "table" and not issecretvalue(parts))
+    assert(issecrettable(parts))
+    assert(parts[1] == "a" and issecretvalue(parts[1]))
+
+    local ok, part = runtainted(function(t)
+        return t[2]
+    end, parts)
+    assert(ok and issecretvalue(part))
 end)
 
 case("secrets: secrecy survives upvalues, varargs and returns", function()

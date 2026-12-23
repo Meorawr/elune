@@ -384,7 +384,13 @@ int luaD_precall (lua_State *L, StkId func, int nresults) {
             if (L->ci->secretread && !(curr_func(L)->c.secretargs & LUA_SECRETARGS_PASSTHROUGH)) {
                 StkId res;
                 for (res = L->top - n; res < L->top; res++) {
-                    res->secret = 1; /* results derived from secrets are secret */
+                    /* Results derived from secrets are secret. A table is so in what it holds:
+                    ** it can be indexed, and what is read from it is secret. */
+                    if (ttistable(res)) {
+                        hvalue(res)->secrecy |= LUA_TABLESECRET_VALUES;
+                    } else {
+                        res->secret = 1;
+                    }
                 }
             }
             luaD_poscall(L, L->top - n);
