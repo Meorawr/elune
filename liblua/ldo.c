@@ -304,9 +304,35 @@ static StkId tryfuncTM (lua_State *L, StkId func) {
 
 #define inc_ci(L) ((L->ci == L->end_ci) ? growCI(L) : (condhardstacktests(luaD_reallocCI(L, L->size_ci)), ++L->ci))
 
+/*
+** Makes the values a table holds secret, those of the tables in it included.
+** A table being visited carries a mark, so that a table that holds itself
+** ends the walk; a second walk with 'mark' 0 takes the marks off again.
+*/
+#define TABLESECRET_VISITED 0x80
+
+static void secretcontents (Table *h, int mark, int depth) {
+    int i;
+    if (((h->secrecy & TABLESECRET_VISITED) != 0) == mark || depth >= LUAI_MAXCCALLS) {
+        return;
+    }
+    h->secrecy ^= TABLESECRET_VISITED;
+    for (i = 0; i < h->sizearray + sizenode(h); i++) {
+        TValue *v = (i < h->sizearray) ? &h->array[i] : gval(gnode(h, i - h->sizearray));
+        if (ttistable(v)) {
+            secretcontents(hvalue(v), mark, depth + 1);
+        } else if (mark && !ttisnil(v)) {
+            v->secret = 1;
+        }
+    }
+}
+
 int luaD_precall (lua_State *L, StkId func, int nresults) {
     LClosure *cl;
     ptrdiff_t funcr;
+    if (luaR_isblocked(L, func)) {
+        luaG_secreterror(L, func, "call");
+    }
     if (!ttisfunction(func)) { /* `func' is not a function? */
         func = tryfuncTM(L, func); /* check the `function' tag method */
     }
@@ -365,6 +391,7 @@ int luaD_precall (lua_State *L, StkId func, int nresults) {
         ci->entryticks = 0;
         ci->startticks = 0;
         ci->nresults = nresults;
+        ci->secretread = 0;
         cl->nopencalls++;
         if (L->hookmask & LUA_MASKCALL) {
             luaD_callhook(L, LUA_HOOKCALL, -1);
@@ -377,6 +404,19 @@ int luaD_precall (lua_State *L, StkId func, int nresults) {
         if (n < 0) { /* yielding? */
             return PCRYIELD;
         } else {
+            if (L->ci->secretread && !(curr_func(L)->c.secretargs & LUA_SECRETARGS_PASSTHROUGH)) {
+                StkId res;
+                for (res = L->top - n; res < L->top; res++) {
+                    /* Results derived from secrets are secret. A table is so in what it holds:
+                    ** it is no secret table, the values in it are secrets. */
+                    if (ttistable(res)) {
+                        secretcontents(hvalue(res), 1, 0);
+                        secretcontents(hvalue(res), 0, 0);
+                    } else {
+                        res->secret = 1;
+                    }
+                }
+            }
             luaD_poscall(L, L->top - n);
             return PCRC;
         }

@@ -402,6 +402,32 @@ LUA_API void lua_cleartaint (lua_State *L, int n);
 LUA_API void lua_resettaint (lua_State *L);
 
 /**
+ * Secret value APIs (approximation of the WoW 12.x secret value system)
+ */
+
+/* Policy for C functions receiving secret arguments; flags may be combined. */
+enum lua_SecretArgs {
+    LUA_SECRETARGS_DEFAULT = 0, /* accept secrets from secure callers only; results become secret */
+    LUA_SECRETARGS_ALLOWTAINTED = 0x1, /* also accept secrets from tainted callers */
+    LUA_SECRETARGS_NOTALLOWED = 0x2, /* never accept secrets, even from secure callers */
+    LUA_SECRETARGS_PASSTHROUGH = 0x4, /* don't mark results secret when given secret arguments */
+};
+
+/* Table secrecy flags. */
+enum lua_TableSecrecy {
+    LUA_TABLESECRET_VALUES = 0x1, /* reads from the table yield secrets */
+    LUA_TABLESECRET_FORBIDDEN = 0x2, /* tainted code may not access the table */
+};
+
+LUA_API int lua_issecret (lua_State *L, int idx);
+LUA_API void lua_setsecret (lua_State *L, int idx, int secret);
+LUA_API int lua_cansecret (lua_State *L); /* true if the stack isn't tainted */
+LUA_API int lua_gettablesecrecy (lua_State *L, int idx);
+LUA_API void lua_settablesecrecy (lua_State *L, int idx, int flags);
+LUA_API int lua_getsecretargs (lua_State *L, int idx);
+LUA_API void lua_setsecretargs (lua_State *L, int idx, int policy);
+
+/**
  * Profiling and Statistics APIs
  */
 

@@ -110,4 +110,21 @@ inline void luaR_loadtaint (lua_State *L, const struct TaintState *ts) {
     luaR_setnewcltaint(L, ts->newcltaint);
 }
 
+/**
+ * Secret values
+ */
+
+inline int luaR_istainted (lua_State *L) {
+    return L->stacktaint != NULL;
+}
+
+inline int luaR_issecret (const TValue *o) {
+    return o->secret != 0;
+}
+
+/* true if tainted code is blocked from operating on 'o' */
+inline int luaR_isblocked (lua_State *L, const TValue *o) {
+    return luaR_issecret(o) && luaR_istainted(L);
+}
+
 #endif

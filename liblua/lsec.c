@@ -19,3 +19,6 @@ extern void luaR_taintalloc (lua_State *L, GCObject *o);
 extern void luaR_taintthread (lua_State *L, lua_State *from);
 extern void luaR_savetaint (lua_State *L, struct TaintState *ts);
 extern void luaR_loadtaint (lua_State *L, const struct TaintState *ts);
+extern int luaR_istainted (lua_State *L);
+extern int luaR_issecret (const TValue *o);
+extern int luaR_isblocked (lua_State *L, const TValue *o);

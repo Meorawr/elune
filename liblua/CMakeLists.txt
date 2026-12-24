@@ -101,6 +101,7 @@ target_sources(
     loslib.c
     lreadline.c       lreadline.h
     lseclib.c
+    lsecretlib.c
     lstatslib.c
     lstrlib.c
     ltablib.c
